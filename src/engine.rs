@@ -228,10 +228,22 @@ pub fn resolve_binary(binary: &Path) -> Option<PathBuf> {
     }
     let name = binary.to_str()?;
     let path = std::env::var_os("PATH")?;
+    let mut names = vec![name.to_string()];
+    #[cfg(windows)]
+    if binary.extension().is_none() {
+        // Probe PATHEXT extensions so a bare `cmd` resolves to `cmd.exe`.
+        let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string());
+        for ext in pathext.split(';').map(str::trim).filter(|ext| !ext.is_empty()) {
+            let ext = ext.trim_start_matches('.');
+            names.push(format!("{name}.{ext}"));
+        }
+    }
     for dir in std::env::split_paths(&path) {
-        let candidate = dir.join(name);
-        if candidate.is_file() {
-            return Some(candidate);
+        for candidate_name in &names {
+            let candidate = dir.join(candidate_name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
         }
     }
     None
@@ -324,8 +336,13 @@ mod tests {
 
     #[test]
     fn resolve_finds_binary_on_path() {
-        // `sh` exists on every Unix in PATH; a bare name resolves to a file.
-        assert!(resolve_binary(Path::new("sh")).is_some());
+        // `sh` exists on every Unix in PATH, `cmd` on every Windows; a bare name
+        // resolves to a file (with PATHEXT probing on Windows).
+        #[cfg(windows)]
+        let name = "cmd";
+        #[cfg(not(windows))]
+        let name = "sh";
+        assert!(resolve_binary(Path::new(name)).is_some());
     }
 
     #[test]

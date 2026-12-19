@@ -190,7 +190,10 @@ mod tests {
         assert_eq!(a.profile, "dev");
         assert_eq!(a.resume.as_deref(), Some("local-1"));
         assert_eq!(a.model.as_deref(), Some("acme/m1"));
-        assert_eq!(a.cwd, PathBuf::from("/tmp"));
+        // `/tmp` is absolute on Unix; on Windows the driver only keeps the
+        // current drive root and resolves `tmp` against it.
+        let root = std::env::current_dir().unwrap().ancestors().last().unwrap().to_path_buf();
+        assert_eq!(a.cwd, root.join("tmp"));
         assert_eq!(a.hermes, PathBuf::from("/opt/hermes"));
         assert_eq!(a.theme, "ember");
         assert!(a.no_stack);

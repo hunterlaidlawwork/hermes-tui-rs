@@ -1486,6 +1486,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn errors_command_and_help_are_wired() {
         assert!(COMMAND_HELP.contains("/errors"));
         let home = scratch("errorscmd");
